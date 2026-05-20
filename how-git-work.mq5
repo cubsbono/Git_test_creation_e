@@ -5,7 +5,7 @@
 //+------------------------------------------------------------------+
 #property copyright "Copyright 03-10-2025"
 #property link      "https://www.mql5.com"
-#property version   "1.01"
+#property version   "1.02"
 
 // On inclut la classe standard de trading pour manipuler les ordres proprement
 #include <Trade\Trade.mqh>
@@ -25,6 +25,9 @@ int OnInit()
   {
    // On configure le Magic Number pour que l'EA reconnaisse ses propres positions
    trade.SetExpertMagicNumber(InpMagicNumber);
+   
+   // Initialisation du générateur de nombres aléatoires avec le temps machine actuel
+   MathSrand(GetTickCount());
    
    return(INIT_SUCCEEDED);
   }
@@ -57,7 +60,7 @@ void OnTick()
         }
      }
 
-   // 2. Récupération des prix actuels (Sécurité : pas de variables globales obsolètes)
+   // 2. Récupération des prix actuels
    MqlTick latest_price;
    if(!SymbolInfoTick(_Symbol, latest_price))
      {
@@ -65,26 +68,53 @@ void OnTick()
       return;
      }
 
-   // 3. Calcul des niveaux de prix pour un achat (Buy) de test
-   double ask = latest_price.ask;
-   double point = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+   // 3. Détermination de la direction de manière aléatoire
+   // MathRand() retourne une valeur entre 0 et 32767. Le modulo 2 (%) limite le résultat à 0 ou 1.
+   int randomDirection = MathRand() % 2; 
    
-   double sl = (InpStopLossPoints > 0) ? (ask - (InpStopLossPoints * point)) : 0.0;
-   double tp = (InpTakeProfitPoints > 0) ? (ask + (InpTakeProfitPoints * point)) : 0.0;
-
-   // Arrondir les prix selon les exigences du courtier (Important pour l'Or)
-   ask = NormalizeDouble(ask, _Digits);
-   sl  = NormalizeDouble(sl, _Digits);
-   tp  = NormalizeDouble(tp, _Digits);
-
-   // 4. Envoi de l'ordre d'achat
-   if(trade.Buy(InpLotSize, _Symbol, ask, sl, tp, "Git EA Initial Trade"))
+   double point = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+   double price = 0.0;
+   double sl = 0.0;
+   double tp = 0.0;
+   
+   // 0 = ACHAT (BUY), 1 = VENTE (SELL)
+   if(randomDirection == 0)
      {
-      Print("Position ouverte avec succès. Ticket: ", trade.ResultOrder());
+      price = latest_price.ask;
+      sl = (InpStopLossPoints > 0) ? (price - (InpStopLossPoints * point)) : 0.0;
+      tp = (InpTakeProfitPoints > 0) ? (price + (InpTakeProfitPoints * point)) : 0.0;
+      
+      price = NormalizeDouble(price, _Digits);
+      sl    = NormalizeDouble(sl, _Digits);
+      tp    = NormalizeDouble(tp, _Digits);
+      
+      if(trade.Buy(InpLotSize, _Symbol, price, sl, tp, "Git EA Random Buy"))
+        {
+         Print("Position ACHAT ouverte de manière aléatoire. Ticket: ", trade.ResultOrder());
+        }
+      else
+        {
+         Print("Échec de l'ACHAT aléatoire. Code erreur: ", trade.ResultRetcode());
+        }
      }
-   else
+   else // randomDirection == 1
      {
-      Print("Échec de l'ouverture de position. Code erreur: ", trade.ResultRetcode());
+      price = latest_price.bid;
+      sl = (InpStopLossPoints > 0) ? (price + (InpStopLossPoints * point)) : 0.0;
+      tp = (InpTakeProfitPoints > 0) ? (price - (InpTakeProfitPoints * point)) : 0.0;
+      
+      price = NormalizeDouble(price, _Digits);
+      sl    = NormalizeDouble(sl, _Digits);
+      tp    = NormalizeDouble(tp, _Digits);
+      
+      if(trade.Sell(InpLotSize, _Symbol, price, sl, tp, "Git EA Random Sell"))
+        {
+         Print("Position VENTE ouverte de manière aléatoire. Ticket: ", trade.ResultOrder());
+        }
+      else
+        {
+         Print("Échec de la VENTE aléatoire. Code erreur: ", trade.ResultRetcode());
+        }
      }
   }
 //+------------------------------------------------------------------+
